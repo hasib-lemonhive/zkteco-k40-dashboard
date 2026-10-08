@@ -16,6 +16,7 @@ It connects to the ZKTeco device over LAN (via the ZK communication protocol), s
   - [Option A: Windows 1-Click Launcher (Recommended for End Users)](#option-a-windows-1-click-launcher-recommended-for-end-users)
   - [Option B: Manual Terminal Execution (Mac / Linux / Windows)](#option-b-manual-terminal-execution-mac--linux--windows)
 - [Hardware & Network Configuration](#-hardware--network-configuration)
+  - [Auto-Discovering Device IP (Network Scanner)](#-auto-discovering-device-ip-network-scanner)
 - [Automated Testing & Verification](#-automated-testing--verification)
 - [Developer Guide (Extending the Project)](#-developer-guide-extending-the-project)
 
@@ -26,6 +27,7 @@ It connects to the ZKTeco device over LAN (via the ZK communication protocol), s
 ```text
 zkteco/
 ├── attendance.db               # SQLite database (permanent local storage)
+├── find_zkteco.py              # Network scanner tool to discover device IP on port 4370
 ├── requirements.txt            # Centralized project dependencies
 ├── run_dashboard.bat           # 1-Click Windows batch launcher (Sync + Web UI)
 ├── sync_k40.py                 # Device communication, historical sync & live listener
@@ -33,7 +35,7 @@ zkteco/
 │
 └── dashboard/
     ├── app.py                  # Flask web application & export engine
-    ├── test_app.py             # Automated unit & integration test suite (16 tests)
+    ├── test_app.py             # Automated unit & integration test suite (19 tests)
     │
     ├── static/
     │   └── style.css           # Modern, responsive CSS design
@@ -41,7 +43,7 @@ zkteco/
     └── templates/
         ├── base.html           # Base layout template with navbar & flash alerts
         ├── attendance.html     # Attendance table, KPI cards & export tools
-        ├── users.html          # Registered users list with pagination
+        ├── users.html          # Registered users list with fingerprint download icons
         ├── config.html         # Configuration, device stats & deletion tools
         └── _pagination.html    # Reusable query-preserving pagination component
 ```
@@ -210,20 +212,45 @@ K40_PORT = 4370            # Standard ZKTeco communication port
 K40_PASSWORD = 0          # Comm key / password (default 0)
 ```
 
-To change the device IP, simply update `K40_IP` in `sync_k40.py` and `dashboard/app.py`.
+To change the device IP, update `K40_IP` in `sync_k40.py` and `dashboard/app.py`.
+
+### 🔍 Auto-Discovering Device IP (Network Scanner)
+
+If you are not sure what IP address the ZKTeco device is currently using on your local network (e.g., if assigned dynamically by DHCP or moved to another router), run the built-in scanner tool:
+
+```bash
+# Auto-detects local subnet and scans port 4370:
+python find_zkteco.py
+
+# Or scan a specific subnet:
+python find_zkteco.py 192.168.1.0/24
+python find_zkteco.py 192.168.10.0/24
+```
+
+The scanner probes all 254 IP addresses in parallel on port 4370, completes in ~2 seconds, verifies the device via the ZK protocol, and prints:
+- Exact **IP Address** and **Port**
+- **Device Model** (e.g. `K40`)
+- **Serial Number** and **Firmware Version**
+- **Enrolled Users** and **Stored Records** count
+
+#### Alternative Ways to Find the Device IP:
+1. **On the Physical Device Screen**:
+   - Press **`M/OK`** on the K40 keypad $\rightarrow$ **`Comm.`** $\rightarrow$ **`Ethernet`** (or **`Network`**). Read the `IP Address` directly from the screen.
+2. **From Your Router Admin Page**:
+   - Log into your router's admin portal (e.g., `192.168.1.1`), open **DHCP Client List**, and search for hostname `ZKTeco` or MAC addresses starting with `00:17:61`.
 
 ---
 
 ## 🧪 Automated Testing & Verification
 
-The project includes an automated test suite verifying all routes, calculation logic, exports, and maintenance tools.
+The project includes an automated test suite verifying all routes, calculation logic, exports, maintenance tools, and biometric exports.
 
 Run the test suite using:
 ```bash
 python dashboard/test_app.py
 ```
 
-### Verified Test Cases (16/16):
+### Verified Test Cases (19/19):
 - Default attendance route with KPI summary cards (`Total Staff`, `Present`, `Absent`)
 - 12-hour AM/PM time visualization (`strftime('%I:%M:%S %p', ...)`)
 - `Total Hours` duration calculation (`Xh Ym`) and single punch `N/A` handling
@@ -236,6 +263,10 @@ python dashboard/test_app.py
 - Excel export chronological ascending date order verification
 - Configuration page metrics (`/config`)
 - Attendance deletion by month and by year (`/config/delete-attendance`) with database verification
+- Header navigation links (`/`, `/users`, `/config`)
+- Users page fingerprint download button rendering (`btn-fp-icon`)
+- Fingerprint download endpoint (`/users/<user_id>/fingerprint`) returning valid JSON with Base64/Hex templates
+- User not found error handling for fingerprint downloads
 
 ---
 

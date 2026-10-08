@@ -1,4 +1,5 @@
 import argparse
+import base64
 from datetime import datetime
 from pathlib import Path
 import sqlite3
@@ -11,7 +12,7 @@ from zk import ZK
 # K40 CONFIGURATION
 # =========================
 
-K40_IP = "192.168.10.67"
+K40_IP = "192.168.68.142"
 K40_PORT = 4370
 K40_PASSWORD = 0
 
@@ -251,6 +252,7 @@ def main():
 
         sync_users(device, db)
         sync_attendance(device, db)
+        sync_fingerprints(device, db)
 
     except Exception as e:
         print(f"[ERROR] Could not connect to K40 device: {e}")
